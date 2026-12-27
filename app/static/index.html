@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Folio · RAG PDF Assistant</title>
+  <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/style.css">
   <script type="module" src="/static/app.js"></script>
 </head>
@@ -30,6 +31,13 @@
     <input type="search" id="filter" placeholder="Filter PDFs" aria-label="Filter PDFs by name" hidden>
     <div id="documents"></div>
     <div class="side-bottom">
+      <label class="theme-picker">Appearance
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
       <div><i></i><span id="mode">Starting up…</span></div>
       <small id="privacy"></small>
       <a href="/docs" target="_blank" rel="noopener">API documentation ↗</a>
