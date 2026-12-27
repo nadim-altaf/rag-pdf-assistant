@@ -2,6 +2,7 @@ import {openPage} from "./reader.js";
 
 const $ = selector => document.querySelector(selector);
 const selected = new Set();
+const notes = [];
 const question = $("#question");
 let docs = [];
 let busy = false;
@@ -60,6 +61,8 @@ function sync() {
   }
   question.disabled = busy || !count;
   $("#send").disabled = busy || !count || !question.value.trim();
+  $("#save-chat").hidden = !chatting;
+  $("#save-chat").disabled = busy;
   $("#reset").disabled = busy || !chatting;
   document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, aside input, .modes button")
     .forEach(control => { control.disabled = busy; });
@@ -109,7 +112,7 @@ function renderList() {
         await request("/documents/" + doc.id, {method: "DELETE"});
         selected.delete(doc.id);
         docs = docs.filter(item => item.id !== doc.id);
-        $("#chat").replaceChildren();
+        clearChat();
         renderList();
         notify("Document removed.");
       });
@@ -188,11 +191,33 @@ function citedText(data) {
   return paragraph;
 }
 
+function clearChat() {
+  notes.length = 0;
+  $("#chat").replaceChildren();
+}
+
+function sourceLabel(source, index) {
+  return "[" + (index + 1) + "] " + source.name + " · Page " + source.page;
+}
+
+$("#save-chat").onclick = () => {
+  if (!notes.length || busy) return;
+  const text = ["Folio · Study notes", ...notes].join("\n\n\n") + "\n";
+  const url = URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"}));
+  const link = element("a");
+  link.href = url;
+  const today = new Date();
+  const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+    .map(value => String(value).padStart(2, "0")).join("-");
+  link.download = "folio-notes-" + date + ".txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+};
+
 function copyButton(data) {
   const button = element("button", "Copy with sources", "copy");
   button.onclick = async () => {
-    const references = data.sources.map((source, index) =>
-      "[" + (index + 1) + "] " + source.name + " · Page " + source.page);
+    const references = data.sources.map(sourceLabel);
     try {
       await navigator.clipboard.writeText(data.answer + "\n\n" + references.join("\n"));
       button.textContent = "Copied";
@@ -215,12 +240,14 @@ function renderAnswer(prompt, data) {
   data.sources.forEach((source, index) => {
     const panel = element("details");
     panel.open = data.mode === "search";
-    const label = "[" + (index + 1) + "] " + source.name + " · Page " + source.page;
+    const label = sourceLabel(source, index);
     const read = element("button", "Read full page →", "read");
     read.onclick = () => viewSource(source);
     panel.append(element("summary", label), element("p", source.text), read);
     article.append(panel);
   });
+  const excerpts = data.sources.map((source, index) => sourceLabel(source, index) + "\n" + source.text);
+  notes.push([prompt, title, data.answer, ...excerpts].filter(Boolean).join("\n\n"));
   $("#chat").append(article);
   sync();
   article.scrollIntoView({block: "start"});
@@ -279,7 +306,7 @@ $("#all").onchange = () => {
   sync();
 };
 $("#reset").onclick = () => {
-  $("#chat").replaceChildren();
+  clearChat();
   question.value = "";
   question.style.height = "";
   notify();

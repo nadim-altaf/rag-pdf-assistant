@@ -50,14 +50,22 @@ input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: #f2c
 .side-bottom a:hover { text-decoration: underline }
 main { flex: 1; min-width: 0; display: flex; flex-direction: column }
 header { display: flex; align-items: center; padding: 14px 28px 14px 20px; border-bottom: 1px solid var(--line); gap: 5px }
-.modes { display: flex; background: #eef0ea; border-radius: 12px; padding: 3px }
+.modes { display: flex; margin-right: auto; background: #eef0ea; border-radius: 12px; padding: 3px }
 .modes button { color: var(--muted); padding: 6px 15px; gap: 6px; border-radius: 9px }
 .modes button[aria-pressed=true] { background: white; color: var(--ink); box-shadow: 0 1px 4px #18352b1c }
 .modes svg { width: 16px; height: 16px }
 #filter { border: 1px solid #ffffff38; color: white; background: #ffffff0a; border-radius: 9px; font-size: 14px; padding: 8px 12px; margin: 8px 0 }
 #filter::placeholder { color: #b9d0ca }
 #documents > p { font-size: 13px; margin: 8px 4px; color: #c9ded8 }
-#reset { margin-left: auto; border: 1px solid #d6dcd4; padding: 7px 13px; background: white }
+#save-chat { color: var(--green); padding: 8px 10px }
+@media (max-width: 600px) {
+  #save-chat span { display: none }
+  #save-chat, #toggle { padding-inline: 6px }
+}
+@media (max-width: 360px) {
+  #reset svg, #search-mode svg { display: none }
+}
+#reset { border: 1px solid #d6dcd4; padding: 7px 13px; background: white }
 #reset:hover:enabled { border-color: var(--green) }
 #scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; padding: 0 24px }
 #welcome { margin: auto; width: min(100%, 570px); text-align: center; padding: 30px 0 22px }
