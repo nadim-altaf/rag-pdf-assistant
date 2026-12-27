@@ -1,3 +1,4 @@
+import re
 from hashlib import sha256
 from threading import RLock
 
@@ -6,8 +7,9 @@ from chromadb.config import Settings as ChromaSettings
 from fastapi import HTTPException
 
 from app.config import Settings
-from app.embeddings import OFFLINE, Encoder, terms
-from app.ingest import extract_pdf
+from app.embeddings import OFFLINE, Encoder
+from app.ingest import extract_pdf, join_page
+from app.ranking import quoted_phrases, rank
 from app.schemas import Document, Question, Source
 
 
@@ -65,6 +67,28 @@ class Library:
                 raise HTTPException(404, "Document not found.")
             self.collection.delete(where={"id": document_id})
 
+    def page(self, document_id: str, number: int) -> Source:
+        with self.lock:
+            result = self.collection.get(ids=[document_id], include=["metadatas"])
+            if not result["metadatas"]:
+                raise HTTPException(404, "Document not found.")
+            doc = Document.model_validate(result["metadatas"][0])
+            if number < 1 or number > doc.pages:
+                raise HTTPException(404, "Page not found.")
+            rows = self.collection.get(
+                where={"$and": [{"id": document_id}, {"page": number}]},
+                include=["documents"],
+            )
+        # Chroma does not guarantee that chunks are returned in reading order.
+        chunks = dict(zip(rows["ids"], rows["documents"] or [], strict=True))
+        ids = sorted(chunks, key=lambda key: int(key.partition("-")[2] or "0"))
+        return Source(
+            document_id=doc.id,
+            name=doc.name,
+            page=number,
+            text=join_page([chunks[key] for key in ids]),
+        )
+
     def search(self, request: Question) -> list[Source]:
         with self.lock:
             docs = self.documents()
@@ -74,33 +98,37 @@ class Library:
             count = sum(doc.chunks for doc in docs if not selected or doc.id in selected)
             if not count:
                 raise HTTPException(409, "Upload a PDF before asking a question.")
+            # Apply quoted phrases before the vector shortlist can drop a literal hit.
+            phrases = quoted_phrases(request.question)
+            filters = [
+                {"$regex": "(?i)" + re.escape(phrase).replace("\\ ", " ")} for phrase in phrases
+            ]
             result = self.collection.query(
+                where_document=(
+                    {"$and": filters} if len(filters) > 1 else filters[0] if filters else None
+                ),
                 query_embeddings=self.encoder.encode([request.question]),
-                n_results=min(count, request.top_k),
+                n_results=min(count, max(20, request.top_k * 5)),
                 where={"id": {"$in": selected}} if selected else None,
                 include=["metadatas", "documents", "distances"],
             )
-        sources: list[Source] = []
         if not result["metadatas"] or not result["documents"] or not result["distances"]:
-            return sources
+            return []
+        candidates: list[tuple[Source, float]] = []
         for meta, text, distance in zip(
-            result["metadatas"][0],
-            result["documents"][0],
-            result["distances"][0],
-            strict=True,
+            result["metadatas"][0], result["documents"][0], result["distances"][0], strict=True
         ):
-            if self.settings.embedding_model == OFFLINE:
-                # Confirm actual overlap to discard hash collisions.
-                if not terms(request.question) & terms(text):
-                    continue
-            elif 1 - distance < self.settings.min_similarity:
-                continue
-            sources.append(
-                Source(
-                    document_id=str(meta["id"]),
-                    name=str(meta["name"]),
-                    page=int(str(meta["page"])),
-                    text=text,
-                )
+            source = Source(
+                document_id=str(meta["id"]),
+                name=str(meta["name"]),
+                page=int(str(meta["page"])),
+                text=text,
             )
-        return sources
+            candidates.append((source, 1 - distance))
+        return rank(
+            request.question,
+            candidates,
+            offline=self.settings.embedding_model == OFFLINE,
+            cutoff=self.settings.min_similarity,
+            limit=request.top_k,
+        )

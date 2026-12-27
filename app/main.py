@@ -66,6 +66,11 @@ def create_app(settings: Settings) -> FastAPI:
             response.status_code = 200
         return doc
 
+    @app.get("/documents/{document_id}/pages/{number}")
+    def read_page(document_id: DocumentId, number: int, response: Response) -> Source:
+        response.headers["Cache-Control"] = "no-store"
+        return app.state.library.page(document_id, number)
+
     @app.delete("/documents/{document_id}", status_code=204)
     def delete(document_id: DocumentId) -> None:
         app.state.library.remove(document_id)

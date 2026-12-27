@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from app.config import Settings
 from app.embeddings import terms
+from app.ranking import quoted_phrases
 from app.schemas import Answer, Source
 
 INSTRUCTIONS = (
@@ -27,9 +28,18 @@ def no_match() -> Answer:
 def extract(question: str, sources: list[Source]) -> Answer:
     keywords = terms(question)
     passages: list[tuple[int, str, Source]] = []
+    quoted = quoted_phrases(question)
     for source in sources:
         sentences = re.split(r"(?<=[.?!])\s+", source.text)
-        best = max(sentences, key=lambda line: len(terms(line) & keywords))
+        best = max(
+            sentences,
+            key=lambda line: (
+                all(phrase in line.casefold() for phrase in quoted),
+                len(terms(line) & keywords),
+                line.endswith((".", "?", "!")),
+                len(line.split()) > 3,
+            ),
+        )
         overlap = len(terms(best) & keywords)
         passages.append((overlap, best if overlap else source.text, source))
     passages.sort(key=lambda item: item[0], reverse=True)
@@ -37,9 +47,11 @@ def extract(question: str, sources: list[Source]) -> Answer:
     cited: list[Source] = []
     seen: set[str] = set()
     for score, sentence, source in passages:
-        if sentence in seen or (not score and cited):
+        if quoted and not all(phrase in sentence.casefold() for phrase in quoted):
+            sentence = source.text
+        if sentence.casefold() in seen or (not score and cited):
             continue
-        seen.add(sentence)
+        seen.add(sentence.casefold())
         cited.append(source)
         quotes.append(f"{sentence} [{len(cited)}]")
         if len(quotes) == 3:

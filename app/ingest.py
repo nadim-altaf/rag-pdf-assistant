@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass
 from io import BytesIO
+from itertools import pairwise
 from pathlib import PureWindowsPath
 
 from fastapi import HTTPException
@@ -42,6 +43,17 @@ def split_page(text: str, page: int) -> list[Chunk]:
             break
         start = end - OVERLAP
     return chunks
+
+
+def join_page(parts: list[str]) -> str:
+    if not parts:
+        return ""
+    fragments = [parts[0]]
+    for previous, part in pairwise(parts):
+        # split_page can trim a single leading space from the overlap.
+        overlap = OVERLAP if previous.endswith(part[:OVERLAP]) else OVERLAP - 1
+        fragments.append(part[overlap:])
+    return "".join(fragments)
 
 
 def extract_pdf(data: bytes, settings: Settings) -> tuple[int, list[Chunk]]:

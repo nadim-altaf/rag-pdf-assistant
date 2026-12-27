@@ -19,7 +19,7 @@ PAGES = (
 )
 
 
-def sample_pdf() -> bytes:
+def sample_pdf(pages: tuple[tuple[str, ...], ...] = PAGES) -> bytes:
     writer = PdfWriter()
     font = DictionaryObject(
         {
@@ -28,10 +28,13 @@ def sample_pdf() -> bytes:
             NameObject("/BaseFont"): NameObject("/Helvetica"),
         }
     )
-    for lines in PAGES:
+    for lines in pages:
         page = writer.add_blank_page(width=612, height=792)
         page[NameObject("/Resources")] = DictionaryObject(
             {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+        )
+        lines = tuple(
+            line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") for line in lines
         )
         stream = DecodedStreamObject()
         commands = [f"BT /F1 20 Tf 50 715 Td ({lines[0]}) Tj /F1 12 Tf"]
