@@ -1,10 +1,11 @@
-"use strict";
+import {openPage} from "./reader.js";
 
 const $ = selector => document.querySelector(selector);
 const selected = new Set();
 const question = $("#question");
 let docs = [];
 let busy = false;
+let searching = false;
 let config;
 
 function element(tag, text, className) {
@@ -33,6 +34,11 @@ function sync() {
   const count = selected.size;
   const chatting = $("#chat").childElementCount > 0;
   $("#total").textContent = docs.length;
+  $("#filter").hidden = docs.length < 4;
+  $("#ask-mode").setAttribute("aria-pressed", String(!searching));
+  $("#search-mode").setAttribute("aria-pressed", String(searching));
+  $("#send").setAttribute("aria-label", searching ? "Search PDFs" : "Send question");
+  question.placeholder = searching ? 'Search by keyword or "exact phrase"' : "Ask a question about your PDFs…";
   $("#empty").hidden = !!docs.length;
   $("#all-row").hidden = !docs.length;
   $("#all").checked = count > 0 && count === docs.length;
@@ -47,10 +53,15 @@ function sync() {
   $("#scope").textContent = count
     ? count + " source" + (count === 1 ? "" : "s") + " selected · Check answers against the cited pages"
     : (docs.length ? "Select a source to ask a question" : "Add a source to start asking questions");
+  if (searching) {
+    $("h1").textContent = "Search your PDFs";
+    $("#intro").textContent = "Find passages in your files. Put an exact phrase in double quotes.";
+    if (count) $("#scope").textContent = count + (count === 1 ? " source" : " sources") + " selected · Local search only";
+  }
   question.disabled = busy || !count;
   $("#send").disabled = busy || !count || !question.value.trim();
   $("#reset").disabled = busy || !chatting;
-  document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, input")
+  document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, aside input, .modes button")
     .forEach(control => { control.disabled = busy; });
 }
 
@@ -72,7 +83,10 @@ async function run(task) {
 function renderList() {
   const list = $("#documents");
   list.replaceChildren();
+  if (docs.length < 4) $("#filter").value = "";
+  const query = $("#filter").value.trim().toLowerCase();
   for (const doc of docs) {
+    if (!doc.name.toLowerCase().includes(query)) continue;
     const row = element("div", "", "row");
     const input = element("input");
     input.type = "checkbox";
@@ -100,13 +114,32 @@ function renderList() {
         notify("Document removed.");
       });
     };
-    row.append(label, remove);
+    const read = element("button");
+    read.title = "Read " + doc.name;
+    read.setAttribute("aria-label", read.title);
+    read.innerHTML = '<svg><use href="#file"/></svg>';
+    read.onclick = () => openPage(doc);
+    row.append(label, read, remove);
     list.append(row);
   }
+  if (query && !list.childElementCount) list.append(element("p", "No matching filenames."));
 }
+
+$("#filter").oninput = renderList;
+
+function setMode(search) {
+  searching = search;
+  notify();
+  sync();
+  if (!question.disabled) question.focus();
+}
+
+$("#ask-mode").onclick = () => setMode(false);
+$("#search-mode").onclick = () => setMode(true);
 
 async function upload(files) {
   const errors = [];
+  $("#filter").value = "";
   let duplicates = 0;
   document.body.classList.remove("open");
   for (const file of files) {
@@ -131,14 +164,61 @@ async function upload(files) {
   else notify(duplicates ? "Existing PDFs were selected without reindexing." : "Ready to ask questions.");
 }
 
+function viewSource(source) {
+  const doc = docs.find(item => item.id === source.document_id);
+  if (doc) openPage(doc, source);
+  else notify("This source is no longer available. Reload your library.", true);
+}
+
+function citedText(data) {
+  const paragraph = element("p");
+  for (const token of data.answer.split(/(\[\d+\])/g)) {
+    const match = token.match(/^\[(\d+)\]$/);
+    const source = match && data.sources[Number(match[1]) - 1];
+    if (!source) {
+      paragraph.append(token);
+      continue;
+    }
+    const ref = element("button", token, "ref");
+    ref.title = source.name + " · Page " + source.page;
+    ref.setAttribute("aria-label", "Read source " + match[1] + ", " + ref.title);
+    ref.onclick = () => viewSource(source);
+    paragraph.append(ref);
+  }
+  return paragraph;
+}
+
+function copyButton(data) {
+  const button = element("button", "Copy with sources", "copy");
+  button.onclick = async () => {
+    const references = data.sources.map((source, index) =>
+      "[" + (index + 1) + "] " + source.name + " · Page " + source.page);
+    try {
+      await navigator.clipboard.writeText(data.answer + "\n\n" + references.join("\n"));
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy with sources"; }, 1800);
+    } catch {
+      notify("Clipboard unavailable. Select the answer and copy it manually.", true);
+    }
+  };
+  return button;
+}
+
 function renderAnswer(prompt, data) {
   const article = element("article");
-  const title = {extractive: "Matching passages", no_match: "No match"}[data.mode] || "Answer";
-  article.append(element("p", prompt, "ask"), element("strong", title), element("p", data.answer));
+  const title = {extractive: "Matching passages", no_match: "No match", search: "Search results"}[data.mode] || "Answer";
+  const heading = element("div", "", "answer-heading");
+  heading.append(element("strong", title));
+  if (data.sources.length && data.answer) heading.append(copyButton(data));
+  article.append(element("p", prompt, "ask"), heading);
+  if (data.answer) article.append(citedText(data));
   data.sources.forEach((source, index) => {
     const panel = element("details");
+    panel.open = data.mode === "search";
     const label = "[" + (index + 1) + "] " + source.name + " · Page " + source.page;
-    panel.append(element("summary", label), element("p", source.text));
+    const read = element("button", "Read full page →", "read");
+    read.onclick = () => viewSource(source);
+    panel.append(element("summary", label), element("p", source.text), read);
     article.append(panel);
   });
   $("#chat").append(article);
@@ -150,17 +230,29 @@ $("form").onsubmit = async event => {
   event.preventDefault();
   const prompt = question.value.trim();
   if (!prompt || busy || !selected.size) return;
+  if (selected.size > 100 && selected.size < docs.length) {
+    notify("Choose up to 100 PDFs, or select all sources.", true);
+    return;
+  }
   await run(async () => {
     notify("Searching selected sources…");
-    const response = await request("/ask", {
+    const response = await request(searching ? "/search" : "/ask", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         question: prompt,
-        document_ids: selected.size === docs.length ? null : [...selected],
+        document_ids: selected.size === docs.length && selected.size > 100 ? null : [...selected],
       }),
     });
-    renderAnswer(prompt, await response.json());
+    const result = await response.json();
+    if (searching) {
+      renderAnswer(prompt, {
+        mode: "search", sources: result,
+        answer: result.length ? "" : "No passages matched. Try fewer keywords or remove the quotes.",
+      });
+    } else {
+      renderAnswer(prompt, result);
+    }
     question.value = "";
     question.style.height = "";
     notify();
@@ -199,7 +291,7 @@ $("#toggle").onclick = () => {
 };
 $("#close").onclick = $("#shade").onclick = () => document.body.classList.remove("open");
 document.onkeydown = event => {
-  if (event.key === "Escape") document.body.classList.remove("open");
+  if (event.key === "Escape" && !$("#reader").open) document.body.classList.remove("open");
 };
 
 document.querySelectorAll("[data-pick]").forEach(button => {

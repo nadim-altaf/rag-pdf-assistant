@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Folio · RAG PDF Assistant</title>
   <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <script type="module" src="/static/app.js"></script>
 </head>
 <body>
   <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -27,6 +27,7 @@
     <button class="add" data-pick><svg><use href="#plus"/></svg>Add PDFs</button>
     <div id="empty">Your PDFs will appear here.<br>Select files to focus your search.</div>
     <label id="all-row" hidden><input type="checkbox" id="all">All sources</label>
+    <input type="search" id="filter" placeholder="Filter PDFs" aria-label="Filter PDFs by name" hidden>
     <div id="documents"></div>
     <div class="side-bottom">
       <div><i></i><span id="mode">Starting up…</span></div>
@@ -37,8 +38,13 @@
   <main>
     <header>
       <button id="toggle" aria-label="Toggle sources" aria-controls="sidebar"><svg><use href="#panel"/></svg></button>
-      <strong>PDF Assistant</strong>
-      <button id="reset" disabled><svg><use href="#plus"/></svg>New chat</button>
+      <div class="modes" role="group" aria-label="Choose a mode">
+        <button id="ask-mode" aria-pressed="true">Ask</button>
+        <button id="search-mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Search
+        </button>
+      </div>
+      <button id="reset" aria-label="New chat" disabled><svg><use href="#plus"/></svg>New chat</button>
     </header>
     <div id="scroll">
       <section id="welcome">
@@ -57,7 +63,7 @@
     </div>
     <footer>
       <div id="notice" role="status"></div>
-      <form>
+      <form id="composer">
         <button type="button" data-pick aria-label="Attach PDF"><svg><use href="#plus"/></svg></button>
         <textarea rows="1" id="question" aria-label="Question" placeholder="Ask a question about your PDFs…" maxlength="1000" required disabled></textarea>
         <button id="send" aria-label="Send question" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
@@ -65,5 +71,21 @@
       <small id="scope">Add a source to start asking questions</small>
     </footer>
   </main>
+  <dialog id="reader" aria-labelledby="reader-title">
+    <div class="reader-head">
+      <div>
+        <small>Extracted text</small>
+        <h2 id="reader-title"></h2>
+      </div>
+      <button id="dismiss" aria-label="Close page reader" autofocus>&times;</button>
+    </div>
+    <div class="reader-nav">
+      <button id="previous" aria-label="Previous page">&larr;</button>
+      <label>Page <input type="number" id="page-number" min="1" aria-label="Page number"> of <span id="pages"></span></label>
+      <button id="next" aria-label="Next page">&rarr;</button>
+      <button id="return-to-citation">Back to citation</button>
+    </div>
+    <div id="page-content" tabindex="0" aria-live="polite"></div>
+  </dialog>
 </body>
 </html>
