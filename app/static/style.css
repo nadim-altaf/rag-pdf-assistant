@@ -1,0 +1,117 @@
+* { box-sizing: border-box }
+:root {
+  --ink: #193c37;
+  --muted: #646e6b;
+  --line: #e1e3dc;
+  --paper: #fcfbf7;
+  --green: #226358;
+  --rail: 284px;
+  font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+body { margin: 0; display: flex; height: 100dvh }
+[hidden], .icons, #shade, #close { display: none !important }
+button, textarea, input { font: inherit; color: inherit }
+button, a { -webkit-tap-highlight-color: transparent }
+button {
+  display: inline-flex; gap: 9px; align-items: center; justify-content: center;
+  cursor: pointer; border: 0; background: transparent; border-radius: 10px;
+  padding: 10px 14px; font-size: 14px; font-weight: 550;
+}
+button:hover:enabled { background: #e9eee9 }
+button:disabled { cursor: default; opacity: .52 }
+:focus-visible { outline: 3px solid #da993c; outline-offset: 3px }
+svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+aside {
+  width: var(--rail); flex: none; padding: 22px; background: #143e39; color: #f9f9f1;
+  display: flex; flex-direction: column; overflow: auto;
+}
+.brand { font: 34px Georgia, serif; letter-spacing: -1.5px; display: flex; align-items: center; gap: 11px; margin: 0 4px 42px }
+.brand svg { width: 32px; height: 32px; stroke: none }
+.side-head { display: flex; align-items: center; font-weight: 600; gap: 9px; margin: 0 2px 15px }
+#total { font-size: 12px; background: #ffffff16; border-radius: 12px; padding: 1px 8px }
+.add { width: 100%; background: #ffffff0c; border: 1px solid #ffffff48 }
+aside button:hover:enabled { background: #ffffff18 }
+#empty { margin: 20px 0; color: #b5cbc4; text-align: center; font-size: 13px; line-height: 1.7 }
+#all-row { flex: none; margin: 18px 0 4px; padding-bottom: 13px; border-bottom: 1px solid #ffffff20 }
+label, .row { display: flex; align-items: center; font-size: 14px; gap: 8px }
+label { flex: 1; min-width: 0; cursor: pointer }
+input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: #f2c283; cursor: pointer }
+.row { padding: 10px 0 }
+.row span { overflow-wrap: anywhere }
+.row small { display: block; color: #b5cbc4 }
+.row button { padding: 7px; color: #bdd2cc }
+.row svg { width: 16px }
+.side-bottom { margin-top: auto; border-top: 1px solid #ffffff26; padding: 19px 0 4px; font-size: 13px }
+.side-bottom i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; background: #9cdaba }
+.side-bottom small { display: block; font-size: 12px; color: #b5cbc4; margin: 5px 0 14px }
+.side-bottom a { color: #d3e2dd; text-decoration: none }
+.side-bottom a:hover { text-decoration: underline }
+main { flex: 1; min-width: 0; display: flex; flex-direction: column }
+header { display: flex; align-items: center; padding: 14px 28px 14px 20px; border-bottom: 1px solid var(--line); gap: 5px }
+header strong { font-weight: 600; font-size: 15px }
+#reset { margin-left: auto; border: 1px solid #d6dcd4; padding: 7px 13px; background: white }
+#reset:hover:enabled { border-color: var(--green) }
+#scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; padding: 0 24px }
+#welcome { margin: auto; width: min(100%, 570px); text-align: center; padding: 30px 0 22px }
+h1 { margin: 11px 0 9px; font: 500 clamp(38px, 4vw, 54px)/1.08 Georgia, serif; letter-spacing: -2px }
+p { margin: 0; overflow-wrap: anywhere }
+#intro { font-size: 16px; color: var(--muted); margin: 0 auto 28px }
+#drop { background: #f6f7f1; border: 1.5px dashed #a1b9af; border-radius: 18px; padding: 26px; font-size: 14px }
+body.drag main, body.drag #drop { background: #e5f2ec }
+.primary, #send { background: var(--green); color: white }
+.primary { padding: 12px 23px; margin-bottom: 10px; box-shadow: 0 2px 3px #193c3715 }
+.primary:hover:enabled, #send:hover:enabled { background: #154b42 }
+small { font-size: 12px; color: var(--muted) }
+#limits { display: block; margin-top: 4px }
+#sample { margin-top: 10px; color: var(--green) }
+#sample svg { width: 16px }
+#prompts button { border: 1px solid #d8e1da; background: white; margin: 5px }
+#prompts button:hover { border-color: var(--green) }
+#chat, footer { width: min(100%, 820px); margin: 0 auto }
+article { margin: 32px 0 44px; line-height: 1.7 }
+article p { white-space: pre-wrap }
+.ask { border-radius: 17px 17px 3px 17px; width: fit-content; max-width: 87%; margin: 0 0 24px auto; background: #e6efe9; padding: 12px 18px }
+article strong { display: block; margin-bottom: 8px; font-size: 13px; color: var(--green) }
+details { border: 1px solid var(--line); background: white; border-radius: 11px; margin-top: 12px; font-size: 14px; overflow-wrap: anywhere }
+summary { padding: 11px 15px; cursor: pointer; font-weight: 600; color: var(--green) }
+details p { color: #47534f; padding: 0 18px 16px }
+footer { padding: 8px 24px 18px; text-align: center }
+#chat { max-width: 772px }
+#notice { font-size: 14px; margin-bottom: 9px; overflow-wrap: anywhere; max-height: 16vh; overflow: auto }
+#notice.error { color: #a03822 }
+form {
+  display: flex; align-items: center; gap: 8px; padding: 12px;
+  background: white; border: 1px solid #d5dcd5; border-radius: 21px;
+  box-shadow: 0 5px 22px #21362c0b, 0 2px 4px #21362c06; margin-bottom: 10px;
+}
+form:focus-within { border-color: var(--green) }
+form button { width: 39px; height: 39px; padding: 0; border-radius: 50%; flex: none }
+form button:first-child { border: 1px solid var(--line) }
+textarea { border: none; resize: none; flex: 1; min-width: 0; padding: 5px; max-height: 140px; line-height: 1.5; background: white; outline: none !important }
+textarea::placeholder { color: #78827f }
+@media (min-width: 801px) {
+  body.collapsed aside { display: none }
+}
+@media (max-width: 800px) {
+  aside { display: none; position: fixed; inset: 0 auto 0 0; z-index: 2; max-width: 88vw }
+  body.open aside { display: flex }
+  body.open #shade { display: block !important; position: fixed; inset: 0; background: #132c2777; border-radius: 0; z-index: 1 }
+  #close { display: block !important; margin-left: auto; font: 24px/1 sans-serif }
+  header { padding: 10px 14px 10px 4px }
+  #reset { font-size: 13px; padding: 7px 10px }
+  #scroll { padding: 0 16px }
+  footer { padding: 5px 12px 12px }
+  textarea { font-size: 16px }
+  form { padding: 8px; gap: 4px }
+  #intro { font-size: 15px }
+  #welcome img { width: 140px; height: auto }
+}
+@media (max-height: 730px) {
+  #welcome img { width: 115px; height: auto }
+  #welcome { padding: 14px 0 }
+  #intro { margin-bottom: 16px }
+  #drop { padding: 16px }
+  h1 { font-size: 38px; margin-top: 3px }
+}

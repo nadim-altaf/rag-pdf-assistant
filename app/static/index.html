@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Folio · RAG PDF Assistant</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="panel" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18"/></symbol>
+  </svg>
+  <input type="file" hidden multiple id="files" accept=".pdf,application/pdf">
+  <button id="shade" aria-label="Close sources"></button>
+  <aside id="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#efc789" d="M1 4q7 0 13 5v21Q9 25 1 25z"/><path fill="#fff7e7" d="M17 9q7-6 14-5v21q-9 0-14 5z"/><path stroke="#efc789" stroke-width="2" fill="none" d="M17 5Q21 1 26 1"/></svg>
+      Folio
+      <button id="close" aria-label="Close sources">×</button>
+    </div>
+    <div class="side-head">Sources <span id="total">0</span></div>
+    <button class="add" data-pick><svg><use href="#plus"/></svg>Add PDFs</button>
+    <div id="empty">Your PDFs will appear here.<br>Select files to focus your search.</div>
+    <label id="all-row" hidden><input type="checkbox" id="all">All sources</label>
+    <div id="documents"></div>
+    <div class="side-bottom">
+      <div><i></i><span id="mode">Starting up…</span></div>
+      <small id="privacy"></small>
+      <a href="/docs" target="_blank" rel="noopener">API documentation ↗</a>
+    </div>
+  </aside>
+  <main>
+    <header>
+      <button id="toggle" aria-label="Toggle sources" aria-controls="sidebar"><svg><use href="#panel"/></svg></button>
+      <strong>PDF Assistant</strong>
+      <button id="reset" disabled><svg><use href="#plus"/></svg>New chat</button>
+    </header>
+    <div id="scroll">
+      <section id="welcome">
+        <img src="/static/book.svg" alt="" width="186" height="120">
+        <h1>Ask your PDFs</h1>
+        <p id="intro">Find answers in your documents, with citations to the page.</p>
+        <div id="drop">
+          <button class="primary" data-pick><svg><use href="#upload"/></svg>Choose PDFs</button>
+          <div>or drop your files here</div>
+          <small id="limits">Text-based PDFs</small>
+        </div>
+        <button id="sample"><svg><use href="#file"/></svg>Try a sample PDF</button>
+        <div id="prompts" hidden></div>
+      </section>
+      <section id="chat" aria-label="Conversation" aria-live="polite"></section>
+    </div>
+    <footer>
+      <div id="notice" role="status"></div>
+      <form>
+        <button type="button" data-pick aria-label="Attach PDF"><svg><use href="#plus"/></svg></button>
+        <textarea rows="1" id="question" aria-label="Question" placeholder="Ask a question about your PDFs…" maxlength="1000" required disabled></textarea>
+        <button id="send" aria-label="Send question" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+      </form>
+      <small id="scope">Add a source to start asking questions</small>
+    </footer>
+  </main>
+</body>
+</html>

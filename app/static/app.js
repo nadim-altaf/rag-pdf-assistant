@@ -1,0 +1,250 @@
+"use strict";
+
+const $ = selector => document.querySelector(selector);
+const selected = new Set();
+const question = $("#question");
+let docs = [];
+let busy = false;
+let config;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function notify(message = "", error = false) {
+  $("#notice").textContent = message;
+  $("#notice").classList.toggle("error", error);
+}
+
+async function request(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const detail = Array.isArray(body.detail) ? body.detail[0].msg : body.detail;
+    throw new Error(detail || "The request failed. Please try again.");
+  }
+  return response;
+}
+
+function sync() {
+  const count = selected.size;
+  const chatting = $("#chat").childElementCount > 0;
+  $("#total").textContent = docs.length;
+  $("#empty").hidden = !!docs.length;
+  $("#all-row").hidden = !docs.length;
+  $("#all").checked = count > 0 && count === docs.length;
+  $("#all").indeterminate = count > 0 && count < docs.length;
+  $("#welcome").hidden = chatting;
+  $("#drop").hidden = $("#sample").hidden = !!docs.length;
+  $("h1").textContent = docs.length ? "What would you like to know?" : "Ask your PDFs";
+  $("#intro").textContent = docs.length
+    ? (count ? "Ask a question below, or select different sources in the sidebar." : "Select a source in the sidebar to get started.")
+    : "Find answers in your documents, with citations to the page.";
+  $("#prompts").hidden = !docs.some(doc => selected.has(doc.id) && doc.name === "Study notes.pdf");
+  $("#scope").textContent = count
+    ? count + " source" + (count === 1 ? "" : "s") + " selected · Check answers against the cited pages"
+    : (docs.length ? "Select a source to ask a question" : "Add a source to start asking questions");
+  question.disabled = busy || !count;
+  $("#send").disabled = busy || !count || !question.value.trim();
+  $("#reset").disabled = busy || !chatting;
+  document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, input")
+    .forEach(control => { control.disabled = busy; });
+}
+
+async function run(task) {
+  if (busy) return;
+  busy = true;
+  sync();
+  notify();
+  try {
+    await task();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    busy = false;
+    sync();
+  }
+}
+
+function renderList() {
+  const list = $("#documents");
+  list.replaceChildren();
+  for (const doc of docs) {
+    const row = element("div", "", "row");
+    const input = element("input");
+    input.type = "checkbox";
+    input.checked = selected.has(doc.id);
+    input.onchange = () => {
+      if (input.checked) selected.add(doc.id);
+      else selected.delete(doc.id);
+      sync();
+    };
+    const name = element("span", doc.name);
+    name.append(element("small", doc.pages + (doc.pages === 1 ? " page" : " pages")));
+    const label = element("label");
+    label.append(input, name);
+    const remove = element("button");
+    remove.setAttribute("aria-label", "Remove " + doc.name);
+    remove.innerHTML = '<svg><use href="#trash"/></svg>';
+    remove.onclick = () => {
+      if (!confirm("Remove " + doc.name + " from the index and clear this chat?")) return;
+      run(async () => {
+        await request("/documents/" + doc.id, {method: "DELETE"});
+        selected.delete(doc.id);
+        docs = docs.filter(item => item.id !== doc.id);
+        $("#chat").replaceChildren();
+        renderList();
+        notify("Document removed.");
+      });
+    };
+    row.append(label, remove);
+    list.append(row);
+  }
+}
+
+async function upload(files) {
+  const errors = [];
+  let duplicates = 0;
+  document.body.classList.remove("open");
+  for (const file of files) {
+    notify("Indexing " + file.name + "… The first upload can take a moment.");
+    try {
+      if (config && file.size > config.max_upload_mb * 1024 * 1024) {
+        throw new Error("Exceeds the " + config.max_upload_mb + " MB upload limit.");
+      }
+      const body = new FormData();
+      body.append("file", file);
+      const response = await request("/upload", {method: "POST", body});
+      const doc = await response.json();
+      if (response.status === 200) duplicates++;
+      if (!docs.some(item => item.id === doc.id)) docs.push(doc);
+      selected.add(doc.id);
+    } catch (error) {
+      errors.push(file.name + " — " + error.message);
+    }
+  }
+  renderList();
+  if (errors.length) notify(errors.join(" · "), true);
+  else notify(duplicates ? "Existing PDFs were selected without reindexing." : "Ready to ask questions.");
+}
+
+function renderAnswer(prompt, data) {
+  const article = element("article");
+  const title = {extractive: "Matching passages", no_match: "No match"}[data.mode] || "Answer";
+  article.append(element("p", prompt, "ask"), element("strong", title), element("p", data.answer));
+  data.sources.forEach((source, index) => {
+    const panel = element("details");
+    const label = "[" + (index + 1) + "] " + source.name + " · Page " + source.page;
+    panel.append(element("summary", label), element("p", source.text));
+    article.append(panel);
+  });
+  $("#chat").append(article);
+  sync();
+  article.scrollIntoView({block: "start"});
+}
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  const prompt = question.value.trim();
+  if (!prompt || busy || !selected.size) return;
+  await run(async () => {
+    notify("Searching selected sources…");
+    const response = await request("/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        question: prompt,
+        document_ids: selected.size === docs.length ? null : [...selected],
+      }),
+    });
+    renderAnswer(prompt, await response.json());
+    question.value = "";
+    question.style.height = "";
+    notify();
+  });
+  question.focus();
+};
+
+question.oninput = () => {
+  question.style.height = "auto";
+  question.style.height = question.scrollHeight + "px";
+  sync();
+};
+question.onkeydown = event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $("form").requestSubmit();
+  }
+};
+
+$("#all").onchange = () => {
+  if ($("#all").checked) docs.forEach(doc => selected.add(doc.id));
+  else selected.clear();
+  renderList();
+  sync();
+};
+$("#reset").onclick = () => {
+  $("#chat").replaceChildren();
+  question.value = "";
+  question.style.height = "";
+  notify();
+  sync();
+  question.focus();
+};
+$("#toggle").onclick = () => {
+  document.body.classList.toggle(matchMedia("(max-width: 800px)").matches ? "open" : "collapsed");
+};
+$("#close").onclick = $("#shade").onclick = () => document.body.classList.remove("open");
+document.onkeydown = event => {
+  if (event.key === "Escape") document.body.classList.remove("open");
+};
+
+document.querySelectorAll("[data-pick]").forEach(button => {
+  button.onclick = () => $("#files").click();
+});
+$("#files").onchange = event => {
+  const files = [...event.target.files];
+  event.target.value = "";
+  if (files.length) run(() => upload(files));
+};
+document.ondragover = event => {
+  event.preventDefault();
+  if (!busy) document.body.classList.add("drag");
+};
+document.ondragleave = event => {
+  if (!event.relatedTarget) document.body.classList.remove("drag");
+};
+document.ondrop = event => {
+  event.preventDefault();
+  document.body.classList.remove("drag");
+  const files = [...event.dataTransfer.files];
+  if (files.length) run(() => upload(files));
+};
+$("#sample").onclick = () => run(async () => {
+  const pdf = await (await request("/sample.pdf")).blob();
+  await upload([new File([pdf], "Study notes.pdf", {type: pdf.type})]);
+});
+
+for (const prompt of ["What are embeddings?", "Why use page citations?", "What is grounding?"]) {
+  const button = element("button", prompt);
+  button.onclick = () => {
+    question.value = prompt;
+    $("form").requestSubmit();
+  };
+  $("#prompts").append(button);
+}
+
+run(async () => {
+  config = await (await request("/config")).json();
+  const local = config.provider === "extractive";
+  const provider = {extractive: "Local extracts", ollama: "Ollama", openai: "OpenAI compatible"};
+  $("#mode").textContent = provider[config.provider] + " · " + config.embedding + " search";
+  $("#privacy").textContent = local ? "Your documents stay on this device." : "Questions and passages go to the configured model.";
+  $("#limits").textContent = "Up to " + config.max_upload_mb + " MB and " + config.max_pages + " pages per PDF";
+  docs = await (await request("/documents")).json();
+  docs.forEach(doc => selected.add(doc.id));
+  renderList();
+});
