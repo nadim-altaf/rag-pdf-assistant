@@ -49,6 +49,26 @@ def test_library_lifecycle(settings: Settings) -> None:
         assert "claim" in reply["answer"] and "[1]" in reply["answer"]
         assert reply["sources"][0]["page"] == 2
         assert reply["sources"][0]["document_id"] == doc["id"]
+        url = "/documents/" + doc["id"] + "/pages/"
+        page = client.get(url + "2")
+        assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+        assert reply["sources"][0]["text"] in page.json()["text"]
+        assert "Retrieval finds" not in page.json()["text"]
+        assert client.get(url + "0").status_code == 404
+        assert client.get(url + "3").status_code == 404
+        assert client.get("/documents/invalid/pages/1").status_code == 422
+        assert (
+            client.post("/search", json={"question": '"original document"'}).json()[0]["page"]
+            == 2
+        )
+        assert client.post("/search", json={"question": '"document original"'}).json() == []
+        for phrase in ('"ORIGINAL DOCUMENT"', '"original" "page citations"'):
+            results = client.post("/search", json={"question": phrase}).json()
+            assert [item["page"] for item in results] == [2]
+        common = client.post("/search", json={"question": '"the original"'}).json()
+        assert {hit["page"] for hit in common} == {1, 2}
+        for phrase in ('"original.*document"', '"vectors" "page citations"'):
+            assert client.post("/search", json={"question": phrase}).json() == []
         other = client.post("/upload", files={"file": ("other.pdf", sample + b"\n")}).json()
         query.update(document_ids=[other["id"]], top_k=1)
         hits = client.post("/search", json=query).json()
@@ -60,6 +80,7 @@ def test_library_lifecycle(settings: Settings) -> None:
         assert client.delete("/documents/" + doc["id"]).status_code == 404
         assert client.get("/documents").json() == []
         assert app.state.library.collection.count() == 0
+        assert client.get(url + "1").status_code == 404
 
 
 def test_validation(client: TestClient) -> None:
@@ -108,7 +129,7 @@ def test_chunks() -> None:
 def test_ui_and_public_config(client: TestClient) -> None:
     page = client.get("/")
     assert page.status_code == 200 and 'id="question"' in page.text
-    for asset in ("app.js", "style.css", "book.svg"):
+    for asset in ("app.js", "reader.js", "style.css", "book.svg"):
         assert client.get("/static/" + asset).status_code == 200
     assert client.get("/config").json() == {
         "provider": "extractive",
@@ -137,3 +158,17 @@ def test_saved_model_and_cutoff(settings: Settings, tmp_path: Path) -> None:
     settings.embedding_model = "offline"
     with TestClient(create_app(settings)) as client:
         assert client.get("/documents").json() == []
+
+
+def test_reader_handles_long_and_empty_pages(client: TestClient) -> None:
+    text = " ".join(f"entry-{i}" for i in range(1250))
+    pdf = sample_pdf((("First.",), ("Long page.", text), ("",)))
+    result = client.post("/upload", files={"file": ("guide.pdf", pdf)}).raise_for_status()
+    doc = result.json()
+    assert doc["chunks"] > 12
+    url = f"/documents/{doc['id']}/pages/"
+    assert client.get(url + "2").json()["text"] == "Long page. " + text
+    assert client.get(url + "3").json()["text"] == ""
+    query = {"question": '"entry-1100"', "top_k": 1}
+    source = client.post("/search", json=query).raise_for_status().json()[0]
+    assert source["page"] == 2 and source["text"] in text
