@@ -64,7 +64,7 @@ function sync() {
   $("#save-chat").hidden = !chatting;
   $("#save-chat").disabled = busy;
   $("#reset").disabled = busy || !chatting;
-  document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, aside input, .modes button")
+  document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, aside input, .modes button, .edit-prompt")
     .forEach(control => { control.disabled = busy; });
 }
 
@@ -229,13 +229,33 @@ function copyButton(data) {
   return button;
 }
 
+function promptBlock(prompt, isSearch) {
+  const block = element("div", "", "prompt-block");
+  const edit = element("button", isSearch ? "Edit search" : "Edit question", "edit-prompt");
+  edit.onclick = () => {
+    if (busy) return;
+    if (!selected.size) {
+      notify("Select a PDF before editing.");
+      return;
+    }
+    if (question.value.trim() && question.value !== prompt &&
+        !confirm("Replace your current draft with this earlier text?")) return;
+    question.value = prompt;
+    setMode(isSearch);
+    resizeQuestion();
+    question.setSelectionRange(prompt.length, prompt.length);
+  };
+  block.append(element("p", prompt, "ask"), edit);
+  return block;
+}
+
 function renderAnswer(prompt, data) {
   const article = element("article");
   const title = {extractive: "Matching passages", no_match: "No match", search: "Search results"}[data.mode] || "Answer";
   const heading = element("div", "", "answer-heading");
   heading.append(element("strong", title));
   if (data.sources.length && data.answer) heading.append(copyButton(data));
-  article.append(element("p", prompt, "ask"), heading);
+  article.append(promptBlock(prompt, data.mode === "search"), heading);
   if (data.answer) article.append(citedText(data));
   data.sources.forEach((source, index) => {
     const panel = element("details");
@@ -287,9 +307,13 @@ $("form").onsubmit = async event => {
   question.focus();
 };
 
-question.oninput = () => {
+function resizeQuestion() {
   question.style.height = "auto";
   question.style.height = question.scrollHeight + "px";
+}
+
+question.oninput = () => {
+  resizeQuestion();
   sync();
 };
 question.onkeydown = event => {
