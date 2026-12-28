@@ -13,9 +13,11 @@ The reader shows normalized text. Figures, tables and page layout may differ fro
 
 ## Try it locally
 
-Use Python 3.11 or newer. From the repository root in PowerShell, run
+Use Python 3.11 or newer. In PowerShell, run
 
 ```powershell
+git clone https://github.com/nadim-altaf/rag-pdf-assistant.git
+cd rag-pdf-assistant
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 .\.venv\Scripts\python run.py --offline
@@ -25,6 +27,15 @@ On macOS or Linux, use `.venv/bin/python` for the virtual environment interprete
 
 The offline flag selects keyword search and direct quotes, with no model download or API key after installation. For semantic search, run `python run.py` in the activated environment. The first upload downloads the configured embedding model unless it is already cached. The model runs locally.
 
+## Organize a research session
+
+1. Use **+** next to **Workspace** to create a separate library for a course or project. Existing PDFs remain in **My library**.
+2. Select your PDFs and ask a question. With **Save new chats locally** enabled, Folio records the question, selected sources, answer and cited passages in SQLite. Turn it off before the first question for a temporary chat.
+3. Start a **New chat** or reopen one from **Chats**. The last source selection and mode return with the conversation. Each question runs independently, so include the topic in follow-up questions.
+4. Find a chat by title, use its menu to rename, pin or delete it, or download the conversation with its source passages. Deleting a chat leaves the PDFs indexed.
+
+**Removing a PDF deletes every saved chat in that workspace that selected the PDF**, even when a different file supplied the answer. Export any chats you need first. Each embedding model has its own workspaces, indexes and history. Switch back to the original model to reopen them.
+
 ## Configure answers
 
 Copy `.env.example` to `.env` if you need to change the defaults. Restart the app after editing. Shell variables take precedence.
@@ -32,7 +43,7 @@ Copy `.env.example` to `.env` if you need to change the defaults. Restart the ap
 | Setting | Purpose |
 | --- | --- |
 | `EMBEDDING_MODEL` | Sentence Transformers model name, local model path, or `offline` for keyword search |
-| `CHROMA_DIR` | Private directory for persisted vectors, extracted text and metadata |
+| `CHROMA_DIR` | Private directory for persisted vectors, extracted text, workspaces and saved chats |
 | `LLM_PROVIDER` | `extractive` returns matching sentences. `ollama` and `openai` generate cited answers. |
 | `LLM_MODEL` | Model identifier required for generation |
 | `LLM_BASE_URL` | Ollama server root or the OpenAI-compatible API root, including its version prefix when applicable |
@@ -54,24 +65,43 @@ For an OpenAI-compatible service, set `LLM_PROVIDER=openai`, provide its API roo
 - The reranker combines vector similarity with query term coverage, giving more weight to terms that occur in fewer candidate passages. It removes repeated passages within each file. In offline mode, unquoted searches need at least half of the meaningful query terms to match.
 - The assistant returns passages, asks the configured model for a cited answer, or reports no match. Missing or out-of-range model citations trigger a fallback to excerpts. Valid citation numbers alone cannot guarantee factual accuracy.
 
-The app is for trusted, single-user use on localhost. It has no account isolation. Run a single server process per store. Original PDFs are not kept by the app. Treat the index as private, even after deleting a document. Chat history lives in the current browser tab. Each question is evaluated independently.
+## Privacy and recovery
+
+Folio is a single-user localhost app. Anyone with access to the server can read all workspaces. Keep it on loopback and run one server process per store. A public GitHub repository distributes the code only. Keep your data folder, backups, exported chats and `.env` private. Disabling chat saving still allows indexing and any configured model requests.
+
+Stop Folio before copying data. From an activated environment in the repository root, use a new folder outside the repository for each copy.
+
+```sh
+python -m scripts.backup backup ../folio-backup
+python -m scripts.backup restore ../folio-backup --data ../folio-restored
+```
+
+The first command copies the configured data folder and records file checksums. The second verifies the backup and restores into a new directory. Existing destinations are refused. Set `CHROMA_DIR` in `.env` to the restored directory and restart with the same embedding model. Check a known question and its sources before retiring the old copy.
+
+The backup includes extracted text, indexes and saved history across models. It is unencrypted. Store it privately and restore only trusted backups. Folio does not retain your original PDFs. Keep those separately. Removing content in Folio does not erase older backups or guarantee secure deletion from disk.
 
 ## API
 
-Open `/docs` on the running server to try the endpoints.
+Open `/docs` on the running server to try the endpoints. Pass `?workspace=<id>` to document, retrieval and chat endpoints to select a workspace. The default is `default` (My library).
 
 | Method | Path | Input or result |
 | --- | --- | --- |
+| GET, POST | `/workspaces` | List workspaces or create one with `{"name":"Research"}` |
+| GET | `/chats` | List saved chats, pinned first |
+| GET, PUT, DELETE | `/chats/{key}` | Read turns, update with `?pinned=true` and a JSON name, or delete the conversation |
+| POST | `/turns` | Ask or search and optionally save the result. Returns `chat` and `turn`. |
 | POST | `/upload` | Multipart `file`. Returns document ID, name, pages and chunk count. |
 | GET | `/documents` | List indexed documents |
 | GET | `/documents/{document_id}/pages/{number}` | Read a page of extracted text with chunk overlaps removed |
-| DELETE | `/documents/{document_id}` | Remove a document and its passages from the active collection |
+| DELETE | `/documents/{document_id}` | Remove a document, its passages and dependent chats |
 | POST | `/search` | Retrieve passages without calling the chat model |
 | POST | `/ask` | Return `answer`, `sources` and the actual response `mode` |
 | GET | `/config` | Active modes and upload limits |
 | GET | `/health` | Server liveness |
 
-Send JSON to either question endpoint. Add `document_ids` to restrict the search to specific IDs returned by upload, or `top_k` to change the retrieval limit.
+Use `/ask` and `/search` for stateless requests. For a saved conversation, post `{"question":"What is grounding?","action":"ask"}` to `/turns`. To continue, include `chat_id` and set `revision` to the returned chat's `count`. A stale revision returns HTTP 409. Reload the chat before retrying. Use `"action":"search"` to retrieve passages or `"save":false` for a temporary turn.
+
+Send JSON to either stateless endpoint. Add `document_ids` to restrict the search to specific IDs returned by upload, or `top_k` to change the retrieval limit.
 
 ```json
 {"question": "Why use page citations?"}
