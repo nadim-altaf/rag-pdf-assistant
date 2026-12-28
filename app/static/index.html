@@ -24,13 +24,21 @@
       Folio
       <button id="close" aria-label="Close sources">×</button>
     </div>
+    <label for="workspace" class="space-label">Workspace</label>
+    <div class="spaces"><select id="workspace"></select><button id="create-space" title="New workspace" aria-label="New workspace"><svg><use href="#plus"/></svg></button></div>
     <div class="side-head">Sources <span id="total">0</span></div>
     <button class="add" data-pick><svg><use href="#plus"/></svg>Add PDFs</button>
     <div id="empty">Your PDFs will appear here.<br>Select files to focus your search.</div>
     <label id="all-row" hidden><input type="checkbox" id="all">All sources</label>
     <input type="search" id="filter" placeholder="Filter PDFs" aria-label="Filter PDFs by name" hidden>
     <div id="documents"></div>
+    <section id="saved">
+      <div class="side-head">Chats <span id="history-count">0</span></div>
+      <input id="find-chat" type="search" placeholder="Find a chat" aria-label="Find a chat" hidden>
+      <div id="history"></div>
+    </section>
     <div class="side-bottom">
+      <label class="remember"><input type="checkbox" id="remember" checked>Save new chats locally</label>
       <label class="theme-picker">Appearance
         <select id="theme">
           <option value="system">System</option>
@@ -54,7 +62,7 @@
       </div>
       <button id="save-chat" hidden title="Download chat with source passages" aria-label="Download chat with source passages">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-        <span>Save chat</span>
+        <span>Export</span>
       </button>
       <button id="reset" aria-label="New chat" disabled><svg><use href="#plus"/></svg>New chat</button>
     </header>
@@ -83,6 +91,30 @@
       <small id="scope">Add a source to start asking questions</small>
     </footer>
   </main>
+  <dialog class="editor" id="new-space" aria-labelledby="space-title">
+    <form id="add-space">
+      <h2 id="space-title">New workspace</h2>
+      <label for="space-name">Workspace name</label>
+      <input id="space-name" placeholder="Semester notes" maxlength="80" required autofocus>
+      <div>
+        <button type="button" id="cancel-space">Cancel</button>
+        <button class="primary" type="submit">Create workspace</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor" id="manage" aria-labelledby="manage-title">
+    <form id="update-chat">
+      <h2 id="manage-title">Manage chat</h2>
+      <label for="chat-name">Title</label>
+      <input id="chat-name" maxlength="80" required autofocus>
+      <label><input type="checkbox" id="pin">Pin to top</label>
+      <div>
+        <button type="button" id="delete-chat">Delete</button>
+        <button type="button" id="cancel-edit">Cancel</button>
+        <button class="primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="reader" aria-labelledby="reader-title">
     <div class="reader-head">
       <div>

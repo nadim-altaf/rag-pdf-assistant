@@ -1,3 +1,5 @@
+import {scoped} from "./library.js";
+
 const byId = id => document.getElementById(id);
 const dialog = byId("reader");
 const content = byId("page-content");
@@ -35,7 +37,7 @@ async function showPage(target) {
   content.textContent = "Loading page…";
   content.scrollTop = 0;
   try {
-    const response = await fetch("/documents/" + doc.id + "/pages/" + page, {signal});
+    const response = await fetch(scoped("/documents/" + doc.id + "/pages/" + page), {signal});
     if (!response.ok) throw new Error("Page unavailable. The document may have been removed.");
     const {text} = await response.json();
     if (signal.aborted) return;

@@ -1,3 +1,4 @@
+import {installLibrary, scoped} from "./library.js";
 import {openPage} from "./reader.js";
 
 const $ = selector => document.querySelector(selector);
@@ -22,7 +23,7 @@ function notify(message = "", error = false) {
 }
 
 async function request(url, options) {
-  const response = await fetch(url, options);
+  const response = await fetch(scoped(url), options);
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     const detail = Array.isArray(body.detail) ? body.detail[0].msg : body.detail;
@@ -64,7 +65,8 @@ function sync() {
   $("#save-chat").hidden = !chatting;
   $("#save-chat").disabled = busy;
   $("#reset").disabled = busy || !chatting;
-  document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, aside input, .modes button, .edit-prompt")
+  $("#remember").disabled = busy || chatting;
+  document.querySelectorAll("[data-pick], #sample, #prompts button, .row button, aside input:not(#remember), #history button, #workspace, #create-space, .modes button, .edit-prompt")
     .forEach(control => { control.disabled = busy; });
 }
 
@@ -107,13 +109,14 @@ function renderList() {
     remove.setAttribute("aria-label", "Remove " + doc.name);
     remove.innerHTML = '<svg><use href="#trash"/></svg>';
     remove.onclick = () => {
-      if (!confirm("Remove " + doc.name + " from the index and clear this chat?")) return;
+      if (!canLeave()) return;
+      if (!confirm("Remove " + doc.name + " and delete saved chats that included it in their selected sources?")) return;
       run(async () => {
         await request("/documents/" + doc.id, {method: "DELETE"});
         selected.delete(doc.id);
         docs = docs.filter(item => item.id !== doc.id);
-        clearChat();
         renderList();
+        if (!await library.refresh()) resetChat();
         notify("Document removed.");
       });
     };
@@ -249,7 +252,7 @@ function promptBlock(prompt, isSearch) {
   return block;
 }
 
-function renderAnswer(prompt, data) {
+function renderAnswer(prompt, data, restoring = false) {
   const article = element("article");
   const title = {extractive: "Matching passages", no_match: "No match", search: "Search results"}[data.mode] || "Answer";
   const heading = element("div", "", "answer-heading");
@@ -269,11 +272,12 @@ function renderAnswer(prompt, data) {
   const excerpts = data.sources.map((source, index) => sourceLabel(source, index) + "\n" + source.text);
   notes.push([prompt, title, data.answer, ...excerpts].filter(Boolean).join("\n\n"));
   $("#chat").append(article);
+  if (restoring) return;
   sync();
   article.scrollIntoView({block: "start"});
 }
 
-$("form").onsubmit = async event => {
+$("#composer").onsubmit = async event => {
   event.preventDefault();
   const prompt = question.value.trim();
   if (!prompt || busy || !selected.size) return;
@@ -283,23 +287,9 @@ $("form").onsubmit = async event => {
   }
   await run(async () => {
     notify("Searching selected sources…");
-    const response = await request(searching ? "/search" : "/ask", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        question: prompt,
-        document_ids: selected.size === docs.length && selected.size > 100 ? null : [...selected],
-      }),
-    });
-    const result = await response.json();
-    if (searching) {
-      renderAnswer(prompt, {
-        mode: "search", sources: result,
-        answer: result.length ? "" : "No passages matched. Try fewer keywords or remove the quotes.",
-      });
-    } else {
-      renderAnswer(prompt, result);
-    }
+    const result = await library.send(prompt, selected.size > 100 ? null : [...selected],
+      searching ? "search" : "ask", notes.length);
+    renderAnswer(prompt, result);
     question.value = "";
     question.style.height = "";
     notify();
@@ -319,7 +309,7 @@ question.oninput = () => {
 question.onkeydown = event => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    $("form").requestSubmit();
+    $("#composer").requestSubmit();
   }
 };
 
@@ -329,20 +319,47 @@ $("#all").onchange = () => {
   renderList();
   sync();
 };
-$("#reset").onclick = () => {
+function resetChat() {
+  library.clear();
   clearChat();
   question.value = "";
   question.style.height = "";
   notify();
   sync();
   question.focus();
+}
+
+function canLeave() {
+  if (question.value.trim() && !confirm("Discard the unsent draft?")) return false;
+  return !notes.length || $("#remember").checked || confirm("Leave this unsaved chat?");
+}
+
+$("#reset").onclick = () => {
+  if (canLeave()) resetChat();
 };
+
+function openChat(turns) {
+  clearChat();
+  question.value = "";
+  question.style.height = "";
+  selected.clear();
+  const last = turns.at(-1);
+  for (const id of last.document_ids) if (docs.some(doc => doc.id === id)) selected.add(id);
+  searching = last.result.mode === "search";
+  $("#filter").value = "";
+  renderList();
+  for (const turn of turns) renderAnswer(turn.question, turn.result, true);
+  sync();
+  $("#scroll").scrollTop = $("#scroll").scrollHeight;
+}
+
+const library = installLibrary({request, run, openChat, reset: resetChat, canLeave});
 $("#toggle").onclick = () => {
   document.body.classList.toggle(matchMedia("(max-width: 800px)").matches ? "open" : "collapsed");
 };
 $("#close").onclick = $("#shade").onclick = () => document.body.classList.remove("open");
 document.onkeydown = event => {
-  if (event.key === "Escape" && !$("#reader").open) document.body.classList.remove("open");
+  if (event.key === "Escape" && !document.querySelector("dialog[open]")) document.body.classList.remove("open");
 };
 
 document.querySelectorAll("[data-pick]").forEach(button => {
@@ -375,7 +392,7 @@ for (const prompt of ["What are embeddings?", "Why use page citations?", "What i
   const button = element("button", prompt);
   button.onclick = () => {
     question.value = prompt;
-    $("form").requestSubmit();
+    $("#composer").requestSubmit();
   };
   $("#prompts").append(button);
 }
@@ -387,7 +404,9 @@ run(async () => {
   $("#mode").textContent = provider[config.provider] + " · " + config.embedding + " search";
   $("#privacy").textContent = local ? "Your documents stay on this device." : "Questions and passages go to the configured model.";
   $("#limits").textContent = "Up to " + config.max_upload_mb + " MB and " + config.max_pages + " pages per PDF";
-  docs = await (await request("/documents")).json();
-  docs.forEach(doc => selected.add(doc.id));
-  renderList();
+  await library.init(async () => {
+    docs = await (await request("/documents")).json();
+    docs.forEach(doc => selected.add(doc.id));
+    renderList();
+  });
 });

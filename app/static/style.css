@@ -72,7 +72,7 @@ aside {
   width: var(--rail); flex: none; padding: 22px; background: var(--sidebar); color: #f9f9f1;
   display: flex; flex-direction: column; overflow: auto;
 }
-.brand { font: 34px Georgia, serif; letter-spacing: -1.5px; display: flex; align-items: center; gap: 11px; margin: 0 4px 42px }
+.brand { font: 34px Georgia, serif; letter-spacing: -1.5px; display: flex; align-items: center; gap: 11px; margin: 0 4px 20px }
 .brand svg { width: 32px; height: 32px; stroke: none }
 .side-head { display: flex; align-items: center; font-weight: 600; gap: 9px; margin: 0 2px 15px }
 #total { font-size: 12px; background: #ffffff16; border-radius: 12px; padding: 1px 8px }
@@ -154,14 +154,14 @@ footer { padding: 8px 24px 18px; text-align: center }
 #chat { max-width: 772px }
 #notice { font-size: 14px; margin-bottom: 9px; overflow-wrap: anywhere; max-height: 16vh; overflow: auto }
 #notice.error { color: var(--error) }
-form {
+#composer {
   display: flex; align-items: center; gap: 8px; padding: 12px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 21px;
   box-shadow: 0 5px 22px #21362c0b, 0 2px 4px #21362c06; margin-bottom: 10px;
 }
-form:focus-within { border-color: var(--green) }
-form button { width: 39px; height: 39px; padding: 0; border-radius: 50%; flex: none }
-form button:first-child { border: 1px solid var(--line) }
+#composer:focus-within { border-color: var(--green) }
+#composer button { width: 39px; height: 39px; padding: 0; border-radius: 50%; flex: none }
+#composer button:first-child { border: 1px solid var(--line) }
 textarea { border: none; resize: none; flex: 1; min-width: 0; padding: 5px; max-height: 140px; line-height: 1.5; background: var(--surface); outline: none !important }
 textarea::placeholder { color: var(--hint) }
 #reader {
@@ -207,7 +207,7 @@ mark { color: inherit; background: var(--highlight); padding-block: 3px }
   #scroll { padding: 0 16px }
   footer { padding: 5px 12px 12px }
   textarea { font-size: 16px }
-  form { padding: 8px; gap: 4px }
+  #composer { padding: 8px; gap: 4px }
   #intro { font-size: 15px }
   #welcome img { width: 140px; height: auto }
 }
@@ -218,3 +218,33 @@ mark { color: inherit; background: var(--highlight); padding-block: 3px }
   #drop { padding: 16px }
   h1 { font-size: 38px; margin-top: 3px }
 }
+
+.space-label { font-size: 12px; color: #b5cbc4; margin: 0 0 6px 2px; flex: none }
+.spaces { display: flex; gap: 6px; margin-bottom: 22px }
+#workspace, #find-chat, #create-space {
+  color-scheme: dark; border: 1px solid #ffffff3d; color: inherit;
+  padding: 8px; background: var(--sidebar); font: inherit; border-radius: 8px;
+}
+#workspace { width: 100%; min-width: 0; font-size: 14px }
+#create-space:hover { background: #ffffff15 }
+#documents { max-height: 32dvh; overflow-y: auto; flex: none }
+#saved { margin: 18px 0; padding-top: 18px; border-top: 1px solid #ffffff26 }
+#history-count { color: #c6dcd3; font-size: 12px }
+#find-chat { width: 100%; font-size: 13px; margin-bottom: 6px }
+#history { font-size: 13px; color: #c4d9d1; max-height: 30dvh; overflow-y: auto }
+.history-item { display: flex; align-items: center; gap: 2px; margin: 3px 0 }
+.history-item button { padding: 8px; font-size: 13px }
+.history-item .resume { display: grid; justify-content: stretch; gap: 2px; text-align: left; flex: 1; min-width: 0; color: #f4faf7 }
+.resume span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.resume small { color: #b5cbc4; font-size: 11px }
+.resume[aria-current=true] { background: #ffffff18; box-shadow: inset 3px 0 #efc789 }
+.remember { margin: 0 0 14px; font-size: 13px }
+.editor { padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); width: min(92vw,410px) }
+.editor::backdrop { background: #0c272570 }
+.editor form { display: grid; gap: 14px }
+.editor form > input { width: 100%; border: 1px solid var(--border); background: var(--paper); padding: 10px; border-radius: 8px }
+.editor form div { display: flex; gap: 4px; align-items: center }
+.editor form button { padding: 9px 12px; margin-bottom: 0 }
+#delete-chat { margin-right: auto; color: var(--error) }
+aside > * { flex-shrink: 0 }
+#add-space div { justify-content: flex-end }
