@@ -29,4 +29,4 @@ class Source(BaseModel):
 class Answer(BaseModel):
     answer: str
     sources: list[Source]
-    mode: Literal["extractive", "ollama", "openai", "no_match"]
+    mode: Literal["extractive", "ollama", "openai", "no_match", "search"]

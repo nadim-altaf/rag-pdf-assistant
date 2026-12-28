@@ -1,4 +1,5 @@
 import re
+from copy import copy
 from hashlib import sha256
 from threading import RLock
 
@@ -29,6 +30,18 @@ class Library:
             metadata={"hnsw:space": "cosine"},
             embedding_function=None,
         )
+
+    def scoped(self, space: str) -> "Library":
+        if space == "default":
+            return self
+        with self.lock:
+            library = copy(self)
+            library.collection = self.client.get_or_create_collection(
+                f"{self.collection.name}_{space}",
+                metadata={"hnsw:space": "cosine"},
+                embedding_function=None,
+            )
+            return library
 
     def close(self) -> None:
         self.client.close()
