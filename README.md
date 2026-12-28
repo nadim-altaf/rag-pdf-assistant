@@ -9,6 +9,10 @@ Search your PDFs, ask questions, and jump from an answer to the passage that sup
 | Verify a claim | Click a numbered citation to highlight the passage in the extracted page text. Browse nearby pages and use **Back to citation** to return. |
 | Save a reference | Use **Copy with sources** to copy the answer with filenames and page numbers. |
 
+**Ask** puts the main answer first, with supporting points when useful. In offline mode, try asking the sample PDF "Explain vectors in simple words". Folio selects sentences from the PDF and groups related details. Click a citation to highlight the exact excerpt. For explanations in new wording or numbered instructions, configure a chat model below.
+
+**Search** shows a short local selection of relevant sentences above the expandable passages. It keeps every returned match available and never calls the chat model. API clients can request this view with `"action":"search"` on `/turns`. The standalone `/search` endpoint still returns raw passages.
+
 The reader shows normalized text. Figures, tables and page layout may differ from the original PDF.
 
 ## Try it locally
