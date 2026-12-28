@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.config import Settings
+from app.excerpts import extract
 from app.llm import answer
 from app.schemas import Source
 
@@ -37,7 +38,10 @@ def test_openai(settings: Settings) -> None:
     assert post.call_args.kwargs["json"]["model"] == settings.llm_model
 
 
-@pytest.mark.parametrize("invalid", ["Uncited", "Incorrect [3]", "Invalid [0]"])
+@pytest.mark.parametrize(
+    "invalid",
+    ["Uncited", "Incorrect [3]", "Invalid [0]", "Green [2].\n- An unsupported extra claim."],
+)
 def test_invalid_references(settings: Settings, invalid: str) -> None:
     with patch("app.llm.httpx.post") as post:
         post.return_value.json.return_value = {"message": {"content": invalid}}
@@ -69,3 +73,46 @@ def test_provider_failure(settings: Settings) -> None:
 def test_provider_requires_model() -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, llm_provider="ollama", llm_model="")
+
+
+def test_structured_model_answer_keeps_each_reference(settings: Settings) -> None:
+    content = "Grass is green. [2]\n\n- The sky is blue. [1]\n- The colors differ. [1][2]"
+    with patch("app.llm.generate", return_value=content):
+        result = answer("Compare the colors", SOURCES, settings)
+    assert result.sources == SOURCES[::-1]
+    assert result.answer == (
+        "Grass is green. [1]\n\n- The sky is blue. [2]\n- The colors differ. [2][1]"
+    )
+
+
+def test_distinct_details_from_one_passage_keep_the_same_citation() -> None:
+    text = "Vectors. Vectors represent text. Vectors support similarity search."
+    first = SOURCES[0].model_copy(update={"text": text})
+    repeat = SOURCES[1].model_copy(update={"text": "Vectors represent text."})
+    result = extract("Explain vectors in simple words", [first, repeat])
+    assert (
+        result.answer
+        == "Vectors represent text. [1]\n\n- Vectors support similarity search. [1]"
+    )
+    assert result.sources == [first]
+
+
+def test_excerpts_keep_exceptions_and_avoid_unrelated_text() -> None:
+    text = (
+        "Registration ends on May 7. However, transfers have until May 10. "
+        "The office is closed on weekends."
+    )
+    source = SOURCES[0].model_copy(update={"text": text})
+    result = extract("When does registration end?", [source])
+    assert (
+        result.answer == "Registration ends on May 7. However, transfers have until May 10. [1]"
+    )
+
+
+def test_search_keeps_all_matches_and_original_numbers() -> None:
+    heading = SOURCES[0].model_copy(update={"text": "Grass."})
+    result = extract("grass", [heading, SOURCES[1]], search=True)
+    assert result.mode == "search"
+    assert result.answer == "The grass is green. [2]"
+    assert result.sources == [heading, SOURCES[1]]
+    assert extract("grass", [], search=True).mode == "search"

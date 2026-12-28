@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -54,6 +55,7 @@ def test_workspace_and_history(tmp_path: Path) -> None:
         assert chat["pinned"] and chat["name"] == "Notes"
         turns = c.get(path, params=params).json()
         assert len(turns) == 2 and turns[-1]["result"]["mode"] == "search"
+        assert turns[-1]["result"]["answer"].startswith("Grounding means")
         assert turns[0]["document_ids"] == [doc["id"]]
         assert (
             c.post("/turns", params=params, json={**query, "save": False}).json()["chat"]
@@ -71,6 +73,25 @@ def test_workspace_and_history(tmp_path: Path) -> None:
         assert c.get("/chats", params=params).json() == [unrelated]
         c.delete("/chats/" + unrelated["id"], params=params).raise_for_status()
         assert len(c.get("/documents", params=params).json()) == 1
+
+
+def test_search_summary_stays_local(tmp_path: Path) -> None:
+    settings = Settings(
+        _env_file=None,
+        chroma_dir=tmp_path,
+        embedding_model="offline",
+        llm_provider="ollama",
+        llm_model="test",
+    )
+    with TestClient(create_app(settings)) as c, patch("app.llm.generate") as generate:
+        c.post("/upload", files={"file": ("notes.pdf", sample_pdf())}).raise_for_status()
+        question = "Explain vectors in simple words"
+        response = c.post("/turns", json={"action": "search", "question": question})
+        result = response.raise_for_status().json()["turn"]["result"]
+        assert result["answer"].startswith("Embeddings represent text")
+        assert "\n- A vector database" in result["answer"]
+        assert result["sources"] == c.post("/search", json={"question": question}).json()
+        generate.assert_not_called()
 
 
 def test_local_boundaries(tmp_path: Path) -> None:
