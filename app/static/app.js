@@ -176,21 +176,68 @@ function viewSource(source) {
   else notify("This source is no longer available. Reload your library.", true);
 }
 
-function citedText(data) {
-  const paragraph = element("p");
-  for (const token of data.answer.split(/(\[\d+\])/g)) {
+function citedText(node, line, data, highlights) {
+  const local = data.mode === "extractive" || data.mode === "search";
+  // A PDF may contain its own bracketed references. Only the final one is ours.
+  const parts = line.split(local ? /(\[\d+\])$/ : /(\[\d+\])/g);
+  for (const token of parts) {
     const match = token.match(/^\[(\d+)\]$/);
     const source = match && data.sources[Number(match[1]) - 1];
     if (!source) {
-      paragraph.append(token);
+      node.append(token);
       continue;
+    }
+    const quote = local && parts[0].trim();
+    if (quote && source.text.includes(quote)) {
+      if (!highlights.has(source)) highlights.set(source, []);
+      highlights.get(source).push(quote);
     }
     const ref = element("button", token, "ref");
     ref.title = source.name + " · Page " + source.page;
     ref.setAttribute("aria-label", "Read source " + match[1] + ", " + ref.title);
-    ref.onclick = () => viewSource(source);
-    paragraph.append(ref);
+    ref.onclick = () => viewSource(quote && source.text.includes(quote) ? {...source, text: quote} : source);
+    node.append(ref);
   }
+}
+
+function answerBody(article, data) {
+  const highlights = new Map();
+  const body = element("div", "", "answer-body");
+  let list;
+  for (const line of data.answer.split(/\r?\n/).map(text => text.trim()).filter(Boolean)) {
+    const marker = line.match(/^(?:[-*•]|(\d{1,3})[.)])\s+/);
+    if (!marker) {
+      list = null;
+      const paragraph = element("p");
+      citedText(paragraph, line, data, highlights);
+      body.append(paragraph);
+      continue;
+    }
+    const tag = marker[1] ? "ol" : "ul";
+    if (list?.localName !== tag) {
+      list = element(tag);
+      if (marker[1]) list.start = Number(marker[1]);
+      body.append(list);
+    }
+    const point = element("li");
+    if (marker[1]) point.value = Number(marker[1]);
+    citedText(point, line.slice(marker[0].length), data, highlights);
+    list.append(point);
+  }
+  if (body.childElementCount) article.append(body);
+  return highlights;
+}
+
+function passageText(text, quotes = []) {
+  const paragraph = element("p");
+  let offset = 0;
+  for (const quote of quotes.sort((a, b) => text.indexOf(a) - text.indexOf(b))) {
+    const start = text.indexOf(quote, offset);
+    if (start < 0) continue;
+    paragraph.append(text.slice(offset, start), element("mark", quote));
+    offset = start + quote.length;
+  }
+  paragraph.append(text.slice(offset));
   return paragraph;
 }
 
@@ -254,19 +301,23 @@ function promptBlock(prompt, isSearch) {
 
 function renderAnswer(prompt, data, restoring = false) {
   const article = element("article");
-  const title = {extractive: "Matching passages", no_match: "No match", search: "Search results"}[data.mode] || "Answer";
+  const title = {extractive: "From your PDFs", no_match: "No match", search: "Search results"}[data.mode] || "Answer";
   const heading = element("div", "", "answer-heading");
   heading.append(element("strong", title));
   if (data.sources.length && data.answer) heading.append(copyButton(data));
   article.append(promptBlock(prompt, data.mode === "search"), heading);
-  if (data.answer) article.append(citedText(data));
+  const highlights = answerBody(article, data);
+  if (data.sources.length) {
+    const count = data.sources.length;
+    article.append(element("h3", count === 1 ? "Source passage" : "Source passages (" + count + ")", "sources-title"));
+  }
   data.sources.forEach((source, index) => {
     const panel = element("details");
-    panel.open = data.mode === "search";
+    panel.open = data.mode === "search" && !data.answer;
     const label = sourceLabel(source, index);
     const read = element("button", "Read full page →", "read");
     read.onclick = () => viewSource(source);
-    panel.append(element("summary", label), element("p", source.text), read);
+    panel.append(element("summary", label), passageText(source.text, highlights.get(source)), read);
     article.append(panel);
   });
   const excerpts = data.sources.map((source, index) => sourceLabel(source, index) + "\n" + source.text);

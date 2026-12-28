@@ -142,6 +142,14 @@ article p { white-space: pre-wrap }
 .edit-prompt:hover:enabled { color: var(--green) }
 .ask { border-radius: 17px 17px 3px 17px; width: fit-content; max-width: 87%; margin: 0; background: var(--bubble); padding: 12px 18px }
 .answer-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: var(--green) }
+.answer-body { color: var(--reading); overflow-wrap: anywhere; line-height: 1.65 }
+.answer-body > p:first-child { font-size: 18px; font-weight: 500 }
+.answer-body > * + * { margin-top: 12px }
+.answer-body ul, .answer-body ol { padding-left: 24px; margin-bottom: 0 }
+.answer-body li { padding-left: 4px }
+.answer-body li + li { margin-top: 8px }
+.answer-body li::marker { color: var(--green); font-weight: 650 }
+.sources-title { margin: 22px 0 0; font-size: 13px; color: var(--muted); font-weight: 600 }
 .copy, .read { font-size: 13px; padding: 6px 10px }
 .copy { color: var(--muted) }
 .read { margin: 0 8px 9px; color: var(--green) }
