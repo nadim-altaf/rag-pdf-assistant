@@ -9,6 +9,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import Settings
+from app.excerpts import extract
 from app.history import Chat, History, Name, Receipt, Turn, TurnRequest, Workspace
 from app.ingest import clean_name
 from app.llm import answer
@@ -105,11 +106,7 @@ def create_app(settings: Settings) -> FastAPI:
             ids = body.document_ids or [doc.id for doc in store.documents()]
             sources = store.search(body)
         if body.action == "search":
-            result = Answer(
-                mode="search",
-                sources=sources,
-                answer="" if sources else "No matching passages. Try fewer keywords.",
-            )
+            result = extract(body.question, sources, search=True)
         else:
             result = answer(body.question, sources, settings)
         turn = Turn(question=body.question, document_ids=ids, result=result)

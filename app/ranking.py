@@ -10,6 +10,19 @@ def quoted_phrases(question: str) -> list[str]:
     return [p.strip().casefold() for p in re.findall(r'"([^"]+)"', question) if p.strip()]
 
 
+def query_terms(question: str) -> set[str]:
+    topic = re.sub(
+        r"^(?:(?:can|could|would) you )?(?:please )?(?:explain|define|describe|summarize)\s+",
+        "",
+        question.strip(),
+        flags=re.I,
+    )
+    topic = re.sub(
+        r"\s+in (?:simple (?:terms|words|language)|detail|brief)[?.!]*$", "", topic, flags=re.I
+    )
+    return terms(topic) or terms(question)
+
+
 def rank(
     question: str,
     candidates: list[tuple[Source, float]],
@@ -18,7 +31,7 @@ def rank(
     cutoff: float,
     limit: int,
 ) -> list[Source]:
-    keywords = terms(question)
+    keywords = query_terms(question)
     phrases = quoted_phrases(question)
     if not candidates or (offline and not keywords and not phrases):
         return []
